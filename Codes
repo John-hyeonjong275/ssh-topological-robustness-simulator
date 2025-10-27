@@ -1,0 +1,66 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.linalg import eigh
+
+# 1. SSH Hamiltonian generation function
+def build_ssh_hamiltonian(N, v, w, delta=0.0, seed=None):
+    if seed is not None:
+        np.random.seed(seed)
+
+    H = np.zeros((2 * N, 2 * N))
+
+    for n in range(N):
+        a = 2 * n
+        b = 2 * n + 1
+
+        # Introduction of random defects ([-delta, delta] range)
+        dv = np.random.uniform(-delta, delta)
+        dw = np.random.uniform(-delta, delta)
+
+        H[a, b] = v + dv
+        H[b, a] = v + dv
+
+        if b + 1 < 2 * N:
+            H[b, b + 1] = w + dw
+            H[b + 1, b] = w + dw
+
+    return H
+
+# 2. IPR calculation function
+def compute_ipr(eigenvectors):
+    return np.sum(np.abs(eigenvectors)**4, axis=0)
+
+# 3. experimental function
+def run_ssh_ipr_simulation(N=20, v=0.6, w=1.4, delta=0.1, seed=23):
+    H = build_ssh_hamiltonian(N, v, w, delta, seed)
+    eigvals, eigvecs = eigh(H)
+    ipr_values = compute_ipr(eigvecs)
+
+    # Calculate overall IPR mean value
+    ipr_mean = np.mean(ipr_values)
+
+    # Calculate the mean value of IPR corresponding to eigenvalues with an energy of -0.25 to 0.25
+    center_indices = np.where((eigvals >= -0.25) & (eigvals <= 0.25))[0]
+    center_ipr_values = ipr_values[center_indices]
+    center_ipr_mean = np.mean(center_ipr_values) if len(center_ipr_values) > 0 else None
+
+    # Visualization
+    plt.figure(figsize=(8, 4))
+    plt.plot(eigvals, ipr_values, 'o')
+    plt.xlabel('Energy')
+    plt.ylabel('IPR')
+    plt.title(f'SSH Model IPR (Δ = {delta}, seed = {seed})')
+    plt.grid(True)
+    plt.show()
+
+    # numerical output
+    print(f" Overall IPR Mean Value: {ipr_mean:.4f}")
+    if center_ipr_mean is not None:
+        print(f" Average IPR with energy in the range of -0.25 to 0.25: {center_ipr_mean:.4f}")
+    else:
+        print("Energy does not have an eigenvalue in the range of -0.25 to 0.25.")
+
+    return eigvals, ipr_values
+
+# practice
+eigvals, ipr_values = run_ssh_ipr_simulation(delta=0.001, seed=23)
